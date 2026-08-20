@@ -173,7 +173,7 @@ export async function PUT(request: NextRequest) {
 
     await connectDB();
 
-    await fournisseurModel.findByIdAndUpdate(fournisseurId, payload);
+    await fournisseurModel.findByIdAndUpdate({ _id: fournisseurId, userId: session.user.id }, payload);
 
     return NextResponse.json({
       message: "Fournisseur updated successfully",

@@ -8,6 +8,7 @@ import currencyFormat from "@/lib/CurrencyFormate";
 import { currencyOption, TCurrencyKey } from "@/lib/utils";
 import { AmiriBase64 } from "@/lib/fonts/amiri-base64";
 import { smartText } from "@/lib/arabicHelper"; // ✅ NEW IMPORT
+import { auth } from "@/lib/auth";
 
 export async function GET(
   request: NextRequest,
@@ -15,6 +16,18 @@ export async function GET(
 ) {
   try {
     const { userId, invoiceId } = await params;
+    
+    // --- Auth check ---
+    const session = await auth();
+
+    if (!session || !session.user) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
+
+    // Make sure the logged-in user can only access their own invoices
+    if (session.user.id !== userId) {
+      return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+    }
 
     await connectDB();
     const settings: ISettings | null = await SettingModel.findOne({
@@ -25,14 +38,14 @@ export async function GET(
     if (!invoice) {
       return NextResponse.json(
         { message: "No invoice found" },
-        { status: 500 },
+        { status: 404 },
       );
     }
 
     if (!settings) {
       return NextResponse.json(
         { message: "Please add logo and signature in setting section" },
-        { status: 500 },
+        { status: 400 },
       );
     }
 
@@ -101,7 +114,7 @@ export async function GET(
     doc.setFont("Amiri", "bold");
     doc.text("المورد:", 50, 45);
 
-    // ✅ FIX: Use Amiri font + smartText for all dynamic supplier fields
+    
     doc.setFont("Amiri", "normal");
     doc.setFontSize(10);
     doc.text(smartText(invoice.from.name), 15, 52);
@@ -122,9 +135,9 @@ export async function GET(
     // ✅ FIX: Use Amiri font + smartText for all dynamic client fields
     doc.setFont("Amiri", "normal");
     doc.setFontSize(10);
-    doc.text(smartText(invoice.to.name), FULL_WIDTH - 80, 52);
+    doc.text(smartText(invoice.to.full_name), FULL_WIDTH - 80, 52);
     doc.setFontSize(8);
-    doc.text(smartText(invoice.to.address1), FULL_WIDTH - 80, 57);
+    doc.text(smartText(invoice.to.address), FULL_WIDTH - 80, 57);
     if (invoice.to.address2)
       doc.text(smartText(invoice.to.address2), FULL_WIDTH - 80, 61);
     if (invoice.to.address3)
